@@ -1,8 +1,8 @@
 <?php
-$host = "localhost";
-$user = "root";
-$password = ""; // Laisse vide sous WAMP / XAMPP par défaut
-$dbname = "jappalemasigne";
+$host = "mysql-mamadou.alwaysdata.net";
+$user = "mamadou";
+$password = "Modou1511."; // Laisse vide sous WAMP / XAMPP par défaut
+$dbname = "mamadou_jappalemasigne";
 
 $conn = new mysqli($host, $user, $password, $dbname);
 
