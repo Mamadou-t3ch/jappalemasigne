@@ -3,13 +3,13 @@ session_start();
 require_once 'db_connect.php';
 
 $erreur = "";
+$succes = "";
 
 // 1. Traitement de la connexion
 if (isset($_POST['se_connecter'])) {
     $identifiant = trim($_POST['username']);
     $mdp = $_POST['password'];
 
-    // Requête préparée pour sécuriser l'accès
     $stmt = $conn->prepare("SELECT * FROM interpretes WHERE identifiant = ? OR email = ?");
     $stmt->bind_param("ss", $identifiant, $identifiant);
     $stmt->execute();
@@ -38,7 +38,22 @@ if (isset($_POST['changer_statut']) && isset($_SESSION['interprete_id'])) {
     $stmt->close();
 }
 
-// 3. Traitement de la déconnexion
+// 3. Traitement de la mise à jour du lien de visio personnel
+if (isset($_POST['mettre_a_jour_lien']) && isset($_SESSION['interprete_id'])) {
+    $nouveau_lien = trim($_POST['lien_visio']);
+    $id = $_SESSION['interprete_id'];
+
+    $stmt = $conn->prepare("UPDATE interpretes SET lien_visio = ? WHERE id = ?");
+    $stmt->bind_param("si", $nouveau_lien, $id);
+    if ($stmt->execute()) {
+        $succes = "Votre lien de visioconférence a été mis à jour avec succès !";
+    } else {
+        $erreur = "Erreur lors de la mise à jour du lien.";
+    }
+    $stmt->close();
+}
+
+// 4. Traitement de la déconnexion
 if (isset($_GET['deconnexion'])) {
     session_destroy();
     header("Location: interprete.php");
@@ -60,10 +75,19 @@ if (isset($_SESSION['interprete_id'])) {
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Espace Interprète — JàppaleMaSigne</title>
+<title>Espace Interprète — InterpretSign</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@700;800&family=Work+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css" />
+<style>
+  .input-group { margin-bottom: 1rem; text-align: left; }
+  .input-group label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem; color: #334155; }
+  .input-group input { width: 100%; padding: 0.75rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem; box-sizing: border-box; }
+  .btn-save { background: #0F6E56; color: white; border: none; padding: 0.75rem 1rem; border-radius: 8px; font-weight: 600; cursor: pointer; width: 100%; font-size: 0.95rem; }
+  .btn-save:hover { background: #085041; }
+  .alert-success { background: #ecfdf5; color: #065f46; padding: 10px; border-radius: 8px; font-size: 0.85rem; margin-bottom: 1rem; text-align: center; font-weight: 600; }
+  .alert-error { background: #fef2f2; color: #991b1b; padding: 10px; border-radius: 8px; font-size: 0.85rem; margin-bottom: 1rem; text-align: center; font-weight: 600; }
+</style>
 </head>
 <body>
 
@@ -77,7 +101,7 @@ if (isset($_SESSION['interprete_id'])) {
         </svg>
       </div>
       <div class="brand-text">
-        <div class="brand-name">JàppaleMaSigne</div>
+        <div class="brand-name">InterpretSign</div>
         <div class="brand-tagline">Espace Interprète</div>
       </div>
     </div>
@@ -92,9 +116,7 @@ if (isset($_SESSION['interprete_id'])) {
       <p class="login-sub">Connectez-vous pour gérer votre disponibilité.</p>
 
       <?php if (!empty($erreur)): ?>
-        <p style="color: #e11d48; font-size: 0.875rem; font-weight: 600; margin-bottom: 1rem; text-align: center;">
-          <?php echo $erreur; ?>
-        </p>
+        <div class="alert-error"><?php echo $erreur; ?></div>
       <?php endif; ?>
 
       <form method="POST" id="loginForm">
@@ -113,29 +135,32 @@ if (isset($_SESSION['interprete_id'])) {
     </div>
   </div>
 <?php else: ?>
-  <!-- Tableau de bord (affiché après connexion) -->
+  <!-- Tableau de bord -->
   <div class="dashboard-wrapper" id="dashboardScreen">
-    <div class="dashboard-card">
+    <div class="dashboard-card" style="max-width: 500px;">
       <h1 class="dashboard-greeting" id="greetingText">
         Bonjour, <?php echo htmlspecialchars($user_connecte['prenom'] . ' ' . $user_connecte['nom']); ?>
       </h1>
-      <p class="dashboard-sub">Gérez votre statut de disponibilité en un clic.</p>
+      <p class="dashboard-sub">Gérez votre statut et configurez votre lien de visioconférence.</p>
 
-      <div class="status-display">
+      <?php if (!empty($succes)): ?>
+        <div class="alert-success"><?php echo $succes; ?></div>
+      <?php endif; ?>
+      <?php if (!empty($erreur)): ?>
+        <div class="alert-error"><?php echo $erreur; ?></div>
+      <?php endif; ?>
+
+      <!-- 1. Gestion du Statut -->
+      <div class="status-display" style="margin-top: 1rem;">
         <div class="current-status-label">Statut actuel</div>
         <?php if ($user_connecte['statut'] === 'disponible'): ?>
-          <span class="status-pill available" id="currentStatusPill">
-            <span class="dot"></span>Disponible
-          </span>
+          <span class="status-pill available" id="currentStatusPill"><span class="dot"></span>Disponible</span>
         <?php else: ?>
-          <span class="status-pill busy" id="currentStatusPill">
-            <span class="dot"></span>Occupé
-          </span>
+          <span class="status-pill busy" id="currentStatusPill"><span class="dot"></span>Occupé</span>
         <?php endif; ?>
       </div>
 
-      <!-- Formulaire pour basculer le statut en BDD -->
-      <form method="POST">
+      <form method="POST" style="margin-bottom: 1.5rem;">
         <?php if ($user_connecte['statut'] === 'disponible'): ?>
           <input type="hidden" name="nouveau_statut" value="occupe">
           <button type="submit" name="changer_statut" class="status-switch set-busy" id="statusSwitchBtn">
@@ -151,6 +176,24 @@ if (isset($_SESSION['interprete_id'])) {
         <?php endif; ?>
       </form>
 
+      <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 1.5rem 0;">
+
+      <!-- 2. Formulaire de configuration du lien de visio personnel -->
+      <form method="POST" class="input-group">
+        <label for="lien_visio">Mon lien de visio personnel (Google Meet, Zoom...)</label>
+        <div style="display: flex; gap: 8px;">
+          <input type="url" id="lien_visio" name="lien_visio" placeholder="https://meet.google.com/abc-defg-hij" value="<?php echo htmlspecialchars($user_connecte['lien_visio'] ?? ''); ?>" required />
+        </div>
+        <button type="submit" name="mettre_a_jour_lien" class="btn-save" style="margin-top: 10px;">💾 Enregistrer mon lien</button>
+      </form>
+
+      <!-- 3. Bouton pour tester/ouvrir sa salle directement -->
+      <?php if (!empty($user_connecte['lien_visio'])): ?>
+        <a href="<?php echo htmlspecialchars($user_connecte['lien_visio']); ?>" target="_blank" class="btn-primary" style="background: #0284c7; width: 100%; display: block; text-align: center; text-decoration: none; margin-top: 1rem; padding: 0.85rem; font-size: 1rem; box-sizing: border-box;">
+          🎥 Ouvrir ma salle de visio
+        </a>
+      <?php endif; ?>
+
       <div style="margin-top: 1.5rem; display: flex; flex-direction: column; gap: 0.75rem; align-items: center;">
         <a class="btn-back-home" href="index.php">← Retour à l'accueil</a>
         <a href="interprete.php?deconnexion=1" style="color: #64748b; font-size: 0.85rem; text-decoration: underline;">Se déconnecter</a>
@@ -160,7 +203,7 @@ if (isset($_SESSION['interprete_id'])) {
 <?php endif; ?>
 
 <footer class="site-footer">
-  JàppaleMaSigne — Plateforme d'assistance d'urgence en Langue des Signes.
+  InterpretSign — Plateforme d'assistance d'urgence en Langue des Signes.
 </footer>
 
 </body>
